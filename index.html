@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BTC 15M Kalshi Live Chart — KXBTC15M</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #05070b;
+      color: #e5ecf4;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .card { background: #0b0f17; border: 1px solid #1b2434; }
+    @keyframes flashUp { 0% { color: #34d399; } 100% { color: #ffffff; } }
+    @keyframes flashDn { 0% { color: #fb7185; } 100% { color: #ffffff; } }
+    .tick-up { animation: flashUp 0.6s ease-out; }
+    .tick-dn { animation: flashDn 0.6s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-[1600px] mx-auto px-2.5 sm:px-4 py-2.5 space-y-2.5">
+    <!-- Header -->
+    <header class="card rounded-xl px-3.5 py-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-lg bg-violet-500/15 border border-violet-400/40 flex flex-col items-center justify-center leading-none mono">
+            <span class="font-black text-violet-300 text-xs">15M</span>
+            <span class="text-[8px] font-bold text-violet-400/80 mt-0.5">KALSHI</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight">Bitcoin 15M Kalshi Live Chart</h1>
+              <span id="feedPill" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/35">CONNECTING</span>
+              <span id="kalshiPill" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700 mono">KXBTC15M</span>
+            </div>
+            <div class="flex items-center gap-2.5 text-[10px] mono text-slate-400 mt-0.5 flex-wrap">
+              <span id="dotCb" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>Coinbase</span>
+              <span id="dotKr" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>Kraken</span>
+              <span id="dotKa" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>Kalshi</span>
+              <span id="syncTime">Syncing...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4">
+          <div>
+            <div class="text-[10px] uppercase text-slate-400 font-semibold">BTC-USD Spot</div>
+            <div class="flex items-baseline gap-2">
+              <span id="spotEl" class="text-xl font-extrabold mono text-white">--</span>
+              <span id="deltaEl" class="text-xs font-bold mono text-slate-400">--%</span>
+            </div>
+          </div>
+          <div class="border-l border-slate-800 pl-3.5">
+            <div class="text-[10px] uppercase text-slate-400 font-semibold">15M Close In</div>
+            <div id="clockEl" class="text-xl font-extrabold mono text-violet-300">--:--</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnMode" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700">Mode: Live</button>
+            <button id="btnSync" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700">↻ Sync</button>
+          </div>
+        </div>
+      </div>
+      <div class="h-1.5 w-full rounded-full bg-slate-900 overflow-hidden">
+        <div id="barProg" class="h-full rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-amber-400 transition-all duration-500" style="width:0%"></div>
+      </div>
+    </header>
+
+    <div id="noticeBar" class="hidden rounded-lg px-3 py-2 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-2">
+      <span id="noticeMsg"></span>
+      <button id="btnCloseNotice" type="button" class="font-bold text-amber-300 hover:text-white px-1">✕</button>
+    </div>
+
+    <!-- Full-Width Dedicated 15M Kalshi Chart Card -->
+    <main class="card rounded-xl p-3 space-y-2.5">
+      <!-- Chart Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
+            <button id="btnViewCandles" type="button" class="px-3 py-1 rounded-md font-bold bg-violet-500/25 text-violet-200 border border-violet-500/40">15M Candles</button>
+            <button id="btnViewCone" type="button" class="px-3 py-1 rounded-md font-semibold text-slate-400 hover:text-white">Live 15M Cone</button>
+          </div>
+          <div class="flex items-center gap-1 text-[11px] bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">
+            <span class="text-amber-300 font-bold uppercase text-[10px]">Kalshi Target</span>
+            <input id="inputTarget" type="number" step="any" class="w-24 bg-transparent text-white mono focus:outline-none" />
+            <button id="btnSetTarget" type="button" class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-500/40 text-[10px] font-bold">Set</button>
+            <button id="btnAutoTarget" type="button" class="px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800 text-[10px]">Auto</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 flex-wrap text-[11px]">
+          <button id="togSR" type="button" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">S/R Zones</button>
+          <button id="togEMA" type="button" class="px-2 py-1 rounded bg-violet-500/20 text-violet-300 border border-violet-500/40 font-semibold">EMA 9/21</button>
+          <button id="togVWAP" type="button" class="px-2 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold">6h VWAP</button>
+          <button id="togPOC" type="button" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">6h POC</button>
+          <button id="togWalls" type="button" class="px-2 py-1 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-semibold">L2 Walls</button>
+          <div class="inline-flex items-center rounded bg-slate-950 border border-slate-800 ml-1">
+            <button id="btnZoomIn" type="button" class="px-2 py-1 text-slate-200 hover:bg-slate-800">+</button>
+            <button id="btnZoomOut" type="button" class="px-2 py-1 text-slate-200 hover:bg-slate-800 border-x border-slate-800">−</button>
+            <button id="btnZoomReset" type="button" class="px-2 py-1 text-slate-300 hover:bg-slate-800">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- OHLCV Crosshair Readout -->
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] mono bg-slate-950/80 border border-slate-800/80 rounded-lg px-3 py-1.5">
+        <span id="ohlcTime" class="text-slate-400">Live 15M</span>
+        <span>O: <strong id="ohlcO" class="text-white">--</strong></span>
+        <span>H: <strong id="ohlcH" class="text-emerald-300">--</strong></span>
+        <span>L: <strong id="ohlcL" class="text-rose-300">--</strong></span>
+        <span>C: <strong id="ohlcC" class="text-white">--</strong></span>
+        <span>Vol: <strong id="ohlcV" class="text-amber-300">--</strong></span>
+        <span class="text-violet-300">EMA9: <strong id="ohlcE9">--</strong></span>
+        <span class="text-amber-300">EMA21: <strong id="ohlcE21">--</strong></span>
+        <span class="text-cyan-300">6h VWAP: <strong id="ohlcVwap">--</strong></span>
+      </div>
+
+      <!-- Large High-DPI Chart Canvas -->
+      <div id="chartWrap" class="relative w-full h-[460px] sm:h-[540px] rounded-lg overflow-hidden border border-slate-800 bg-[#070a10] select-none cursor-crosshair">
+        <canvas id="chartCanvas" class="w-full h-full block"></canvas>
+      </div>
+
+      <!-- Key Levels Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mono">
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] uppercase text-amber-400 font-semibold">Spot vs. Kalshi Target</div>
+          <div id="lvlTarget" class="font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] uppercase text-rose-400 font-semibold">Nearest Resistance</div>
+          <div id="lvlRes" class="font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] uppercase text-emerald-400 font-semibold">Nearest Support</div>
+          <div id="lvlSup" class="font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="rounded-lg bg-slate-950/80 border border-slate-800 p-2.5">
+          <div class="text-[10px] uppercase text-cyan-400 font-semibold">15M ATR / 6h POC</div>
+          <div id="lvlAtr" class="font-bold text-white mt-0.5">--</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Grounded BTC-USD live seed (Dec 16, 2026 15:36 UTC = $42,897.98; 15:25 UTC ref = $43,017.60)
+      const SEED_SPOT = 42897.98;
+      const SEED_OPEN_15M = 43017.60;
+      const BAR_SEC = 900; // 15-minute Kalshi KXBTC15M cadence
+
+      const state = {
+        mode: 'live',
+        viewMode: 'candles', // 'candles' | 'cone'
+        cbOk: false,
+        krOk: false,
+        kalshiOk: false,
+        kalshiMarket: null,
+        overlays: { sr: true, ema: true, vwap: true, poc: true, walls: true },
+        view: { visibleBars: 72, rightOffset: 0, hoverIdx: -1, dragging: false, dragX: 0, dragOff: 0 },
+        candles: [],
+        ticks: [],
+        bids: [],
+        asks: [],
+        srZones: [],
+        poc: null,
+        ema9: [],
+        ema21: [],
+        vwap: [],
+        atr: 115,
+        spreadBps: 0,
+        prevSpot: null,
+        lastSync: null,
+        customTarget: null,
+        customTargetTs: 0,
+        finalMinTs: 0,
+        finalMinSamples: []
+      };
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const fmtPx = v => (v === null || v === undefined || !isFinite(v)) ? '--' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmtHm = tsSec => new Date(tsSec * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const fmtDt = tsSec => { const d = new Date(tsSec * 1000); return `${d.getMonth() + 1}/${d.getDate()} ${fmtHm(tsSec)}`; };
+
+      function computeEMA(vals, n) {
+        if (!vals.length) return [];
+        const k = 2 / (n + 1), out = [vals[0]];
+        for (let i = 1; i < vals.length; i++) out.push(vals[i] * k + out[i - 1] * (1 - k));
+        return out;
+      }
+
+      function computeATR(candles, n) {
+        if (candles.length < 2) return 115;
+        const trs = [];
+        for (let i = 1; i < candles.length; i++) {
+          const c = candles[i], p = candles[i - 1];
+          trs.push(Math.max(c.h - c.l, Math.abs(c.h - p.c), Math.abs(c.l - p.c)));
+        }
+        const sl = trs.slice(-n);
+        return sl.reduce((a, b) => a + b, 0) / Math.max(1, sl.length);
+      }
+
+      function computeVWAP(candles, w) {
+        const out = [];
+        for (let i = 0; i < candles.length; i++) {
+          let pv = 0, vv = 0;
+          for (let j = Math.max(0, i - w + 1); j <= i; j++) {
+            const tp = (candles[j].h + candles[j].l + candles[j].c) / 3;
+            const v = Math.max(0.01, candles[j].v);
+            pv += tp * v; vv += v;
+          }
+          out.push(pv / Math.max(1e-6, vv));
+        }
+        return out;
+      }
+
+      function computePOC(candles) {
+        const sl = candles.slice(-24);
+        if (!sl.length) return null;
+        let lo = Infinity, hi = -Infinity;
+        for (const c of sl) { if (c.l < lo) lo = c.l; if (c.h > hi) hi = c.h; }
+        const step = Math.max(1, hi - lo) / 24;
+        const b = new Array(24).fill(0);
+        for (const c of sl) b[clamp(Math.floor(((c.h + c.l + c.c) / 3 - lo) / step), 0, 23)] += Math.max(0.01, c.v);
+        let best = 0;
+        for (let i = 1; i < 24; i++) if (b[i] > b[best]) best = i;
+        return lo + (best + 0.5) * step;
+      }
+
+      function detectSR(candles, bids, asks) {
+        if (candles.length < 14) return [];
+        const atr = computeATR(candles, 14), tol = atr * 0.42, piv = [];
+        for (let i = 5; i < candles.length - 5; i++) {
+          const c = candles[i];
+          let hi = true, lo = true;
+          for (let j = i - 5; j <= i + 5; j++) {
+            if (j === i) continue;
+            if (candles[j].h >= c.h) hi = false;
+            if (candles[j].l <= c.l) lo = false;
+          }
+          if (hi) piv.push({ px: c.h, t: 'H' });
+          if (lo) piv.push({ px: c.l, t: 'L' });
+        }
+        const cl = [];
+        for (const p of piv) {
+          const f = cl.find(x => Math.abs(x.mid - p.px) <= tol);
+          if (f) { f.lo = Math.min(f.lo, p.px); f.hi = Math.max(f.hi, p.px); f.mid = (f.lo + f.hi) / 2; f.n++; f.types.add(p.t); }
+          else cl.push({ lo: p.px - atr * 0.12, hi: p.px + atr * 0.12, mid: p.px, n: 1, types: new Set([p.t]) });
+        }
+        const spot = candles[candles.length - 1].c;
+        const allB = [...bids.slice(0, 20), ...asks.slice(0, 20)];
+        const avgW = allB.length ? allB.reduce((a, b) => a + b[1], 0) / allB.length : 1;
+        const z = cl.map(x => ({
+          low: x.lo, high: x.hi, mid: x.mid, visits: x.n,
+          isFlip: x.types.has('H') && x.types.has('L'),
+          hasWall: allB.some(lv => lv[0] >= x.lo && lv[0] <= x.hi && lv[1] >= avgW * 3.0),
+          role: x.mid >= spot ? 'RES' : 'SUP'
+        })).filter(x => x.visits >= 2);
+        return [
+          ...z.filter(x => x.role === 'RES').sort((a, b) => a.low - b.low).slice(0, 4),
+          ...z.filter(x => x.role === 'SUP').sort((a, b) => b.high - a.high).slice(0, 4)
+        ];
+      }
+
+      function record60s(spot) {
+        if (!state.candles.length || !isFinite(spot)) return;
+        const last = state.candles[state.candles.length - 1];
+        const now = Date.now(), barMs = BAR_SEC * 1000, rem = barMs - (now % barMs);
+        if (state.finalMinTs && state.finalMinTs < last.t) { state.finalMinSamples = []; state.finalMinTs = last.t; }
+        if (rem <= 60000) {
+          if (state.finalMinTs !== last.t) { state.finalMinTs = last.t; state.finalMinSamples = []; }
+          state.finalMinSamples.push(spot);
+          if (state.finalMinSamples.length > 60) state.finalMinSamples.shift();
+        }
+      }
+
+      function mergeSpot(px, vol) {
+        if (!state.candles.length || !isFinite(px)) return;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const bucket = Math.floor(nowSec / BAR_SEC) * BAR_SEC;
+        const last = state.candles[state.candles.length - 1];
+        if (bucket > last.t) {
+          state.candles.push({ t: bucket, o: last.c, h: Math.max(last.c, px), l: Math.min(last.c, px), c: px, v: vol });
+          if (state.candles.length > 180) state.candles.shift();
+          state.ticks = [{ t: bucket, px: last.c }, { t: nowSec, px }];
+          if (state.customTargetTs && state.customTargetTs < bucket) { state.customTarget = null; state.customTargetTs = 0; }
+        } else {
+          last.c = px;
+          if (px > last.h) last.h = px;
+          if (px < last.l) last.l = px;
+          last.v += vol;
+          state.ticks.push({ t: nowSec, px });
+          if (state.ticks.length > 480) state.ticks.shift();
+        }
+      }
+
+      function seedTicks() {
+        if (!state.candles.length) return;
+        const last = state.candles[state.candles.length - 1];
+        const nowSec = Math.floor(Date.now() / 1000);
+        const elap = clamp(nowSec - last.t, 30, BAR_SEC - 10);
+        state.ticks = [];
+        for (let i = 0; i <= 45; i++) {
+          const f = i / 45;
+          const wave = Math.sin(f * Math.PI * 2.5) * (last.h - last.l) * 0.16;
+          const px = i === 0 ? last.o : (i === 45 ? last.c : clamp(last.o + (last.c - last.o) * f + wave, last.l, last.h));
+          state.ticks.push({ t: last.t + Math.round(elap * f), px });
+        }
+      }
+
+      async function fetchCoinbase() {
+        const b = 'https://api.exchange.coinbase.com/products/BTC-USD';
+        const [cR, bR, kR] = await Promise.all([
+          fetch(`${b}/candles?granularity=900`),
+          fetch(`${b}/book?level=2`),
+          fetch(`${b}/ticker`)
+        ]);
+        if (!cR.ok || !bR.ok) throw new Error('CB fail');
+        const [cJ, bJ, kJ] = await Promise.all([cR.json(), bR.json(), kR.ok ? kR.json() : null]);
+        const candles = cJ.map(r => ({ t: +r[0], l: +r[1], h: +r[2], o: +r[3], c: +r[4], v: +r[5] })).filter(x => isFinite(x.c)).sort((a, b) => a.t - b.t).slice(-160);
+        const bids = (bJ.bids || []).slice(0, 25).map(r => [+r[0], +r[1]]);
+        const asks = (bJ.asks || []).slice(0, 25).map(r => [+r[0], +r[1]]);
+        const px = kJ && kJ.price ? +kJ.price : candles[candles.length - 1]?.c;
+        return { candles, bids, asks, px };
+      }
+
+      async function fetchKrakenTick() {
+        const r = await fetch('https://api.kraken.com/0/public/Ticker?pair=XXBTZUSD');
+        if (!r.ok) throw new Error('KR tick fail');
+        const j = await r.json();
+        const k = Object.keys(j.result || {})[0];
+        const px = Number(j.result?.[k]?.c?.[0]);
+        if (!isFinite(px)) throw new Error('KR bad px');
+        return px;
+      }
+
+      async function fetchKrakenFull() {
+        const b = 'https://api.kraken.com/0/public';
+        const [cR, bR] = await Promise.all([fetch(`${b}/OHLC?pair=XXBTZUSD&interval=15`), fetch(`${b}/Depth?pair=XXBTZUSD&count=25`)]);
+        if (!cR.ok || !bR.ok) throw new Error('KR full fail');
+        const [cJ, bJ] = await Promise.all([cR.json(), bR.json()]);
+        const ck = Object.keys(cJ.result || {}).find(k => k !== 'last');
+        const bk = Object.keys(bJ.result || {})[0];
+        const candles = (cJ.result[ck] || []).map(r => ({ t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[6] })).slice(-160);
+        const bids = (bJ.result[bk]?.bids || []).slice(0, 25).map(r => [+r[0], +r[1]]);
+        const asks = (bJ.result[bk]?.asks || []).slice(0, 25).map(r => [+r[0], +r[1]]);
+        return { candles, bids, asks, px: candles[candles.length - 1]?.c };
+      }
+
+      async function fetchKalshi15M() {
+        const r = await fetch('https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=KXBTC15M&status=open&limit=5');
+        if (!r.ok) throw new Error('Kalshi fail');
+        const j = await r.json();
+        const mkts = (j.markets || []).filter(m => m && m.ticker).sort((a, b) => new Date(a.close_time || 0) - new Date(b.close_time || 0));
+        if (!mkts.length) throw new Error('No open KXBTC15M');
+        const m = mkts[0];
+        let strike = isFinite(Number(m.floor_strike)) && Number(m.floor_strike) > 0 ? Number(m.floor_strike) : null;
+        if (!strike) {
+          const txt = `${m.subtitle || ''} ${m.yes_sub_title || ''} ${m.title || ''}`;
+          const match = txt.match(/\$([0-9,]+(?:\.[0-9]+)?)/);
+          if (match) strike = parseFloat(match[1].replace(/,/g, ''));
+        }
+        return { ticker: m.ticker, strike };
+      }
+
+      function buildSim() {
+        const bucket = Math.floor(Date.now() / 1000 / BAR_SEC) * BAR_SEC;
+        let candles = state.candles.length >= 60 ? state.candles.slice() : [];
+        if (!candles.length) {
+          let px = SEED_SPOT * 1.006;
+          for (let i = 119; i >= 1; i--) {
+            const t = bucket - i * BAR_SEC;
+            const mv = (SEED_OPEN_15M - px) * 0.045 + (Math.random() - 0.504) * px * 0.0032;
+            const o = px, c = Math.max(1000, o + mv);
+            candles.push({ t, o, h: Math.max(o, c) + Math.random() * px * 0.0014, l: Math.min(o, c) - Math.random() * px * 0.0014, c, v: 90 + Math.random() * 170 });
+            px = c;
+          }
+          candles.push({ t: bucket, o: SEED_OPEN_15M, h: Math.max(SEED_OPEN_15M, SEED_SPOT) + 32, l: Math.min(SEED_OPEN_15M, SEED_SPOT) - 24, c: SEED_SPOT, v: 118 });
+        }
+        const spot = candles[candles.length - 1].c;
+        const bids = [], asks = [];
+        for (let i = 1; i <= 20; i++) {
+          bids.push([+(spot - i * 3.4).toFixed(2), +((i === 4 || i === 11 ? 6.2 : 0.75) + Math.random() * 1.1).toFixed(3)]);
+          asks.push([+(spot + i * 3.4).toFixed(2), +((i === 3 || i === 9 ? 7.8 : 0.75) + Math.random() * 1.1).toFixed(3)]);
+        }
+        return { candles, bids, asks, px: spot };
+      }
+
+      async function syncAll() {
+        let data = null;
+        state.cbOk = false; state.krOk = false; state.kalshiOk = false;
+        if (state.mode === 'live') {
+          const [cb, kr, ka] = await Promise.allSettled([fetchCoinbase(), fetchKrakenTick(), fetchKalshi15M()]);
+          if (ka.status === 'fulfilled') { state.kalshiOk = true; state.kalshiMarket = ka.value; }
+          else { state.kalshiMarket = null; }
+
+          if (cb.status === 'fulfilled') {
+            data = cb.value; state.cbOk = true;
+            if (kr.status === 'fulfilled') { state.krOk = true; data.px = (data.px + kr.value) / 2; }
+            hideNotice();
+          } else {
+            try { data = await fetchKrakenFull(); state.krOk = true; hideNotice(); }
+            catch (e) { showNotice('Live exchange & Kalshi feeds unavailable in this preview network — running real-time 1.5s BTC-USD 15M simulated chart.'); data = buildSim(); }
+          }
+        } else { state.kalshiMarket = null; hideNotice(); data = buildSim(); }
+
+        state.prevSpot = state.candles.length ? state.candles[state.candles.length - 1].c : null;
+        state.candles = data.candles;
+        state.bids = data.bids;
+        state.asks = data.asks;
+        if (isFinite(data.px)) mergeSpot(data.px, 0);
+        if (state.ticks.length < 5) seedTicks();
+        state.lastSync = new Date();
+        recompute();
+      }
+
+      async function fastPulse() {
+        if (!state.candles.length) return;
+        const prev = state.candles[state.candles.length - 1].c;
+        let px = null;
+        if (state.mode === 'live' && (state.cbOk || state.krOk)) {
+          try {
+            const reqs = [];
+            if (state.cbOk) reqs.push(fetch('https://api.exchange.coinbase.com/products/BTC-USD/ticker').then(r => r.json()).then(j => +j.price));
+            if (state.krOk) reqs.push(fetchKrakenTick());
+            const vals = (await Promise.allSettled(reqs)).filter(r => r.status === 'fulfilled' && isFinite(r.value)).map(r => r.value);
+            if (vals.length) px = vals.reduce((a, b) => a + b, 0) / vals.length;
+          } catch (e) { return; }
+        } else {
+          px = Math.max(1000, prev + (Math.random() - 0.502) * prev * 0.00042);
+        }
+        if (px && isFinite(px)) {
+          state.prevSpot = prev;
+          mergeSpot(px, 0.35);
+          state.lastSync = new Date();
+          recompute();
+        }
+      }
+
+      function recompute() {
+        if (!state.candles.length) return;
+        const closes = state.candles.map(c => c.c);
+        record60s(closes[closes.length - 1]);
+        state.ema9 = computeEMA(closes, 9);
+        state.ema21 = computeEMA(closes, 21);
+        state.vwap = computeVWAP(state.candles, 24);
+        state.atr = computeATR(state.candles, 14);
+        state.poc = computePOC(state.candles);
+        state.srZones = detectSR(state.candles, state.bids, state.asks);
+        const spot = closes[closes.length - 1];
+        const b0 = state.bids[0]?.[0] || spot - 1, a0 = state.asks[0]?.[0] || spot + 1;
+        state.spreadBps = Math.max(0, ((a0 - b0) / Math.max(1, spot)) * 10000);
+        renderAll();
+      }
+
+      function getTarget() {
+        const last = state.candles[state.candles.length - 1];
+        if (state.customTargetTs === last.t && state.customTarget > 0) return state.customTarget;
+        if (state.kalshiOk && state.kalshiMarket && state.kalshiMarket.strike > 0) return state.kalshiMarket.strike;
+        return last.o;
+      }
+
+      function renderAll() {
+        if (!state.candles.length) return;
+        const last = state.candles[state.candles.length - 1];
+        const spot = last.c;
+        const fp = document.getElementById('feedPill');
+        if (state.cbOk && state.krOk) { fp.textContent = 'LIVE COMPOSITE (1.5S)'; fp.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'; }
+        else if (state.cbOk || state.krOk) { fp.textContent = `LIVE ${state.cbOk ? 'COINBASE' : 'KRAKEN'} (1.5S)`; fp.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'; }
+        else { fp.textContent = state.mode === 'live' ? 'SIM FALLBACK (1.5S)' : 'SIMULATED (1.5S)'; fp.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35'; }
+
+        const kp = document.getElementById('kalshiPill');
+        if (state.kalshiOk && state.kalshiMarket) {
+          kp.textContent = state.kalshiMarket.ticker;
+          kp.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 mono';
+        } else {
+          kp.textContent = 'KXBTC15M · MANUAL/SIM';
+          kp.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-900 text-cyan-300/80 border border-slate-700 mono';
+        }
+
+        document.getElementById('btnMode').textContent = state.mode === 'live' ? 'Mode: Live' : 'Mode: Sim';
+        document.getElementById('dotCb').innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${state.cbOk ? 'bg-emerald-400' : 'bg-slate-600'}"></span>Coinbase`;
+        document.getElementById('dotKr').innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${state.krOk ? 'bg-emerald-400' : 'bg-slate-600'}"></span>Kraken`;
+        document.getElementById('dotKa').innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${state.kalshiOk ? 'bg-cyan-400' : 'bg-slate-600'}"></span>Kalshi`;
+        if (state.lastSync) document.getElementById('syncTime').textContent = 'Synced ' + state.lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        const sp = document.getElementById('spotEl');
+        sp.textContent = fmtPx(spot);
+        if (state.prevSpot !== null && state.prevSpot !== spot) {
+          sp.classList.remove('tick-up', 'tick-dn'); void sp.offsetWidth;
+          sp.classList.add(spot > state.prevSpot ? 'tick-up' : 'tick-dn');
+        }
+        const pct = ((spot - last.o) / Math.max(1e-6, last.o)) * 100;
+        const dEl = document.getElementById('deltaEl');
+        dEl.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+        dEl.className = `text-xs font-bold mono ${pct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+        const tgt = getTarget();
+        const tIn = document.getElementById('inputTarget');
+        if (document.activeElement !== tIn) tIn.value = tgt.toFixed(2);
+
+        const diff = spot - tgt;
+        const lt = document.getElementById('lvlTarget');
+        lt.textContent = `${diff >= 0 ? '+' : '-'}$${Math.abs(diff).toFixed(2)} (${diff >= 0 ? 'YES' : 'NO'})`;
+        lt.className = `font-bold mt-0.5 ${diff >= 0 ? 'text-emerald-300' : 'text-rose-300'}`;
+
+        const res = state.srZones.find(z => z.role === 'RES');
+        const sup = state.srZones.find(z => z.role === 'SUP');
+        document.getElementById('lvlRes').textContent = res ? `${fmtPx(res.mid)} (${res.visits}x${res.hasWall ? ' WALL' : ''})` : 'Open Air';
+        document.getElementById('lvlSup').textContent = sup ? `${fmtPx(sup.mid)} (${sup.visits}x${sup.hasWall ? ' WALL' : ''})` : 'Open Air';
+        document.getElementById('lvlAtr').textContent = `$${state.atr.toFixed(0)} · POC ${state.poc ? fmtPx(state.poc) : '--'}`;
+
+        updateOHLC();
+        drawChart();
+      }
+
+      function updateOHLC() {
+        if (!state.candles.length) return;
+        const idx = (state.view.hoverIdx >= 0 && state.view.hoverIdx < state.candles.length) ? state.view.hoverIdx : state.candles.length - 1;
+        const c = state.candles[idx];
+        document.getElementById('ohlcTime').textContent = idx === state.candles.length - 1 ? `Live 15M ${fmtHm(c.t)}` : fmtDt(c.t);
+        document.getElementById('ohlcO').textContent = fmtPx(c.o);
+        document.getElementById('ohlcH').textContent = fmtPx(c.h);
+        document.getElementById('ohlcL').textContent = fmtPx(c.l);
+        document.getElementById('ohlcC').textContent = fmtPx(c.c);
+        document.getElementById('ohlcV').textContent = c.v.toFixed(1);
+        document.getElementById('ohlcE9').textContent = fmtPx(state.ema9[idx]);
+        document.getElementById('ohlcE21').textContent = fmtPx(state.ema21[idx]);
+        document.getElementById('ohlcVwap').textContent = fmtPx(state.vwap[idx]);
+      }
+
+      function drawChart() {
+        const canvas = document.getElementById('chartCanvas');
+        const wrap = document.getElementById('chartWrap');
+        if (!canvas || !wrap || !state.candles.length) return;
+        const rect = wrap.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const W = rect.width, H = rect.height;
+        ctx.fillStyle = '#070a10';
+        ctx.fillRect(0, 0, W, H);
+
+        const padL = 16, padR = 82, padT = 16, padB = 26, volH = 68;
+        const plotW = Math.max(40, W - padL - padR);
+        const plotH = Math.max(80, H - padT - padB - volH);
+        const targetPx = getTarget();
+
+        if (state.viewMode === 'cone') {
+          const last = state.candles[state.candles.length - 1];
+          const tStart = last.t, tEnd = last.t + BAR_SEC;
+          const nowSec = clamp(Math.floor(Date.now() / 1000), tStart + 5, tEnd - 3);
+          const remFrac = clamp((tEnd - nowSec) / BAR_SEC, 0.02, 0.99);
+          const sigmaRem = Math.max(state.atr * 0.70, last.c * 0.00065) * Math.sqrt(remFrac);
+          const pts = state.ticks.filter(p => p.t >= tStart);
+          if (!pts.length) pts.push({ t: tStart, px: last.o }, { t: nowSec, px: last.c });
+
+          const coneH = H - padT - padB;
+          let lo = Math.min(targetPx, last.c - sigmaRem * 2.1, ...pts.map(p => p.px));
+          let hi = Math.max(targetPx, last.c + sigmaRem * 2.1, ...pts.map(p => p.px));
+          const sp = Math.max(25, hi - lo); lo -= sp * 0.1; hi += sp * 0.1;
+          const xOf = t => padL + clamp((t - tStart) / BAR_SEC, 0, 1) * plotW;
+          const yOf = p => padT + ((hi - p) / (hi - lo)) * coneH;
+
+          // Final 60s Kalshi BRTI Settlement Window highlight
+          const x60 = xOf(tEnd - 60);
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+          ctx.fillRect(x60, padT, W - padR - x60, coneH);
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.font = '600 9px "JetBrains Mono", monospace';
+          ctx.fillText('60s BRTI', x60 + 3, padT + 12);
+
+          ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)'; ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#64748b';
+          for (let g = 0; g <= 5; g++) {
+            const y = padT + (g / 5) * coneH;
+            ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+            ctx.fillText(fmtPx(hi - (g / 5) * (hi - lo)), W - padR + 5, y + 3);
+          }
+
+          const xNow = xOf(nowSec), yNow = yOf(last.c);
+          const drawCone = (m, fill) => {
+            ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(xNow, yNow);
+            for (let i = 1; i <= 24; i++) { const f = i / 24; ctx.lineTo(xOf(nowSec + (tEnd - nowSec) * f), clamp(yOf(last.c + sigmaRem * Math.sqrt(f) * m), padT, padT + coneH)); }
+            for (let i = 24; i >= 1; i--) { const f = i / 24; ctx.lineTo(xOf(nowSec + (tEnd - nowSec) * f), clamp(yOf(last.c - sigmaRem * Math.sqrt(f) * m), padT, padT + coneH)); }
+            ctx.closePath(); ctx.fill();
+          };
+          drawCone(2, 'rgba(139, 92, 246, 0.14)');
+          drawCone(1, 'rgba(139, 92, 246, 0.28)');
+
+          // Kalshi Target Price line
+          const yT = clamp(yOf(targetPx), padT, padT + coneH);
+          ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(padL, yT); ctx.lineTo(W - padR, yT); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(W - padR + 2, yT - 8, padR - 4, 16);
+          ctx.fillStyle = '#05070b'; ctx.font = '700 9px "JetBrains Mono", monospace'; ctx.fillText(fmtPx(targetPx), W - padR + 5, yT + 3);
+
+          // Live 60s Avg line if in final minute
+          if (state.finalMinTs === last.t && state.finalMinSamples.length >= 2) {
+            const avg60 = state.finalMinSamples.reduce((a, b) => a + b, 0) / state.finalMinSamples.length;
+            const yA = clamp(yOf(avg60), padT, padT + coneH);
+            ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.setLineDash([3, 2]);
+            ctx.beginPath(); ctx.moveTo(x60, yA); ctx.lineTo(W - padR, yA); ctx.stroke(); ctx.restore();
+          }
+
+          ctx.beginPath();
+          pts.forEach((p, i) => { const x = xOf(p.t), y = yOf(p.px); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2; ctx.stroke();
+
+          ctx.fillStyle = '#8b5cf6'; ctx.fillRect(W - padR + 2, yNow - 9, padR - 4, 18);
+          ctx.fillStyle = '#fff'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.fillText(fmtPx(last.c), W - padR + 5, yNow + 3.5);
+
+          ctx.fillStyle = '#64748b'; ctx.font = '10px "JetBrains Mono", monospace';
+          [0, 0.25, 0.5, 0.75, 1].forEach(f => ctx.fillText(fmtHm(tStart + BAR_SEC * f), clamp(xOf(tStart + BAR_SEC * f) - 16, padL, W - padR - 36), H - 7));
+          return;
+        }
+
+        // 15M Candlesticks View
+        const candles = state.candles;
+        const vis = clamp(state.view.visibleBars, 20, Math.min(160, candles.length));
+        state.view.rightOffset = clamp(state.view.rightOffset, 0, Math.max(0, candles.length - vis));
+        const endIdx = candles.length - 1 - state.view.rightOffset;
+        const startIdx = Math.max(0, endIdx - vis + 1);
+        const slice = candles.slice(startIdx, endIdx + 1);
+
+        let minP = Infinity, maxP = -Infinity, maxV = 1;
+        for (const c of slice) { if (c.l < minP) minP = c.l; if (c.h > maxP) maxP = c.h; if (c.v > maxV) maxV = c.v; }
+        const pr = Math.max(15, maxP - minP); minP -= pr * 0.08; maxP += pr * 0.08;
+        const yOf = p => padT + ((maxP - p) / (maxP - minP)) * plotH;
+        const xOf = i => padL + ((i + 0.5) / slice.length) * plotW;
+
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)'; ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = '#64748b';
+        for (let g = 0; g <= 5; g++) {
+          const y = padT + (g / 5) * plotH;
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(fmtPx(maxP - (g / 5) * (maxP - minP)), W - padR + 5, y + 3);
+        }
+
+        if (state.overlays.sr) {
+          for (const z of state.srZones) {
+            if (z.high < minP || z.low > maxP) continue;
+            const yt = clamp(yOf(z.high), padT, padT + plotH), yb = clamp(yOf(z.low), padT, padT + plotH);
+            const isR = z.role === 'RES';
+            ctx.fillStyle = isR ? 'rgba(244, 63, 94, 0.10)' : 'rgba(16, 185, 129, 0.10)';
+            ctx.fillRect(padL, yt, plotW, Math.max(3, yb - yt));
+            ctx.fillStyle = isR ? '#fda4af' : '#6ee7b7';
+            ctx.fillText(`${isR ? 'RES' : 'SUP'} ${z.visits}x${z.hasWall ? ' WALL' : ''}`, padL + 6, clamp(yt + 10, padT + 10, padT + plotH - 4));
+          }
+        }
+
+        if (state.overlays.poc && state.poc && state.poc >= minP && state.poc <= maxP) {
+          const py = yOf(state.poc);
+          ctx.save(); ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)'; ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(W - padR, py); ctx.stroke();
+          ctx.fillStyle = '#fbbf24'; ctx.fillText('6H POC', W - padR - 44, py - 4); ctx.restore();
+        }
+
+        if (state.overlays.walls) {
+          const allB = [...state.bids.slice(0, 15).map(b => ({ px: b[0], sz: b[1], s: 'b' })), ...state.asks.slice(0, 15).map(a => ({ px: a[0], sz: a[1], s: 'a' }))];
+          const avg = allB.length ? allB.reduce((a, b) => a + b.sz, 0) / allB.length : 1;
+          for (const lv of allB.filter(x => x.sz >= avg * 3.8 && x.px >= minP && x.px <= maxP)) {
+            const wy = yOf(lv.px);
+            ctx.save(); ctx.strokeStyle = lv.s === 'b' ? 'rgba(34,211,238,0.65)' : 'rgba(232,121,249,0.65)'; ctx.setLineDash([2, 3]);
+            ctx.beginPath(); ctx.moveTo(padL + plotW * 0.65, wy); ctx.lineTo(W - padR, wy); ctx.stroke(); ctx.restore();
+          }
+        }
+
+        const bw = Math.max(2, (plotW / slice.length) * 0.68);
+        const vTop = padT + plotH + 8;
+        slice.forEach((c, i) => {
+          const x = xOf(i), up = c.c >= c.o, col = up ? '#10b981' : '#f43f5e';
+          ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(x, yOf(c.h)); ctx.lineTo(x, yOf(c.l)); ctx.stroke();
+          ctx.fillStyle = col;
+          const yo = yOf(c.o), yc = yOf(c.c);
+          ctx.fillRect(x - bw / 2, Math.min(yo, yc), bw, Math.max(1.5, Math.abs(yc - yo)));
+          const vh = (c.v / maxV) * (volH - 14);
+          ctx.fillStyle = up ? 'rgba(16, 185, 129, 0.38)' : 'rgba(244, 63, 94, 0.38)';
+          ctx.fillRect(x - bw / 2, vTop + (volH - 14) - vh, bw, vh);
+        });
+
+        const drawLine = (arr, col, dash) => {
+          ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; if (dash) ctx.setLineDash(dash);
+          ctx.beginPath();
+          slice.forEach((_, i) => { const x = xOf(i), y = yOf(arr[startIdx + i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke(); ctx.restore();
+        };
+        if (state.overlays.ema) { drawLine(state.ema9, '#a78bfa'); drawLine(state.ema21, '#f59e0b'); }
+        if (state.overlays.vwap) { drawLine(state.vwap, '#22d3ee', [4, 3]); }
+
+        // Kalshi Target Price line + right-axis pill
+        if (targetPx >= minP && targetPx <= maxP) {
+          const ty = yOf(targetPx);
+          ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(W - padR, ty); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(W - padR + 2, ty - 8, padR - 4, 16);
+          ctx.fillStyle = '#05070b'; ctx.font = '700 9px "JetBrains Mono", monospace'; ctx.fillText(fmtPx(targetPx), W - padR + 5, ty + 3);
+        }
+
+        const spot = candles[candles.length - 1].c;
+        const sy = clamp(yOf(spot), padT, padT + plotH);
+        ctx.save(); ctx.strokeStyle = '#8b5cf6'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, sy); ctx.lineTo(W - padR, sy); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = '#8b5cf6'; ctx.fillRect(W - padR + 2, sy - 9, padR - 4, 18);
+        ctx.fillStyle = '#fff'; ctx.font = '700 10px "JetBrains Mono", monospace'; ctx.fillText(fmtPx(spot), W - padR + 5, sy + 3.5);
+
+        ctx.fillStyle = '#64748b'; ctx.font = '10px "JetBrains Mono", monospace';
+        const step = Math.max(1, Math.floor(slice.length / 7));
+        for (let i = 0; i < slice.length; i += step) ctx.fillText(fmtHm(slice[i].t), xOf(i) - 16, H - 7);
+      }
+
+      function updateClock() {
+        const now = Date.now(), barMs = BAR_SEC * 1000, elap = now % barMs, rem = barMs - elap;
+        document.getElementById('clockEl').textContent = `${String(Math.floor(rem / 60000)).padStart(2, '0')}:${String(Math.floor((rem % 60000) / 1000)).padStart(2, '0')}`;
+        document.getElementById('barProg').style.width = `${((elap / barMs) * 100).toFixed(1)}%`;
+      }
+
+      function showNotice(m) { document.getElementById('noticeMsg').textContent = m; document.getElementById('noticeBar').classList.remove('hidden'); }
+      function hideNotice() { document.getElementById('noticeBar').classList.add('hidden'); }
+
+      function bind() {
+        document.getElementById('btnMode').addEventListener('click', () => { state.mode = state.mode === 'live' ? 'sim' : 'live'; syncAll(); });
+        document.getElementById('btnSync').addEventListener('click', syncAll);
+        document.getElementById('btnCloseNotice').addEventListener('click', hideNotice);
+
+        const setView = v => {
+          state.viewMode = v;
+          document.getElementById('btnViewCandles').className = v === 'candles' ? 'px-3 py-1 rounded-md font-bold bg-violet-500/25 text-violet-200 border border-violet-500/40' : 'px-3 py-1 rounded-md font-semibold text-slate-400 hover:text-white';
+          document.getElementById('btnViewCone').className = v === 'cone' ? 'px-3 py-1 rounded-md font-bold bg-violet-500/25 text-violet-200 border border-violet-500/40' : 'px-3 py-1 rounded-md font-semibold text-slate-400 hover:text-white';
+          drawChart();
+        };
+        document.getElementById('btnViewCandles').addEventListener('click', () => setView('candles'));
+        document.getElementById('btnViewCone').addEventListener('click', () => setView('cone'));
+
+        const applyT = () => {
+          const val = parseFloat(document.getElementById('inputTarget').value);
+          if (isFinite(val) && val > 0 && state.candles.length) { state.customTarget = val; state.customTargetTs = state.candles[state.candles.length - 1].t; renderAll(); }
+        };
+        document.getElementById('btnSetTarget').addEventListener('click', applyT);
+        document.getElementById('inputTarget').addEventListener('keydown', e => { if (e.key === 'Enter') applyT(); });
+        document.getElementById('btnAutoTarget').addEventListener('click', () => { state.customTarget = null; state.customTargetTs = 0; renderAll(); });
+
+        [['togSR', 'sr', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'],
+         ['togEMA', 'ema', 'bg-violet-500/20 text-violet-300 border-violet-500/40'],
+         ['togVWAP', 'vwap', 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'],
+         ['togPOC', 'poc', 'bg-amber-500/20 text-amber-300 border-amber-500/40'],
+         ['togWalls', 'walls', 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40']].forEach(([id, k, cls]) => {
+          document.getElementById(id).addEventListener('click', () => {
+            state.overlays[k] = !state.overlays[k];
+            document.getElementById(id).className = state.overlays[k] ? `px-2 py-1 rounded border font-semibold ${cls}` : 'px-2 py-1 rounded bg-slate-950 text-slate-500 border border-slate-800';
+            drawChart();
+          });
+        });
+
+        document.getElementById('btnZoomIn').addEventListener('click', () => { state.view.visibleBars = Math.max(20, state.view.visibleBars - 14); drawChart(); });
+        document.getElementById('btnZoomOut').addEventListener('click', () => { state.view.visibleBars = Math.min(160, state.view.visibleBars + 14); drawChart(); });
+        document.getElementById('btnZoomReset').addEventListener('click', () => { state.view.visibleBars = 72; state.view.rightOffset = 0; drawChart(); });
+
+        const c = document.getElementById('chartCanvas');
+        c.addEventListener('mousedown', e => { state.view.dragging = true; state.view.dragX = e.clientX; state.view.dragOff = state.view.rightOffset; });
+        window.addEventListener('mouseup', () => { state.view.dragging = false; });
+        c.addEventListener('mousemove', e => {
+          const r = c.getBoundingClientRect();
+          if (state.view.dragging) {
+            const pxBar = Math.max(4, (r.width - 98) / state.view.visibleBars);
+            state.view.rightOffset = clamp(Math.round(state.view.dragOff + (e.clientX - state.view.dragX) / pxBar), 0, Math.max(0, state.candles.length - state.view.visibleBars));
+            drawChart(); return;
+          }
+          const rx = e.clientX - r.left - 16, pw = Math.max(40, r.width - 98);
+          if (rx >= 0 && rx <= pw && state.candles.length) {
+            const vis = clamp(state.view.visibleBars, 20, Math.min(160, state.candles.length));
+            const end = state.candles.length - 1 - state.view.rightOffset, st = Math.max(0, end - vis + 1);
+            state.view.hoverIdx = clamp(st + Math.floor((rx / pw) * vis), 0, state.candles.length - 1);
+            updateOHLC();
+          }
+        });
+        c.addEventListener('mouseleave', () => { state.view.hoverIdx = -1; updateOHLC(); });
+        c.addEventListener('wheel', e => { e.preventDefault(); state.view.visibleBars = clamp(state.view.visibleBars + (e.deltaY > 0 ? 8 : -8), 20, 160); drawChart(); }, { passive: false });
+        window.addEventListener('resize', drawChart);
+      }
+
+      bind();
+      updateClock();
+      syncAll();
+      setInterval(updateClock, 1000);
+      setInterval(fastPulse, 1500);
+      setInterval(syncAll, 12000);
+    })();
+  </script>
+</body>
+</html>
